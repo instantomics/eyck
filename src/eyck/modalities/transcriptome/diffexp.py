@@ -1,4 +1,3 @@
-import polyptich as pp
 import scanpy as sc
 import numpy as np
 
@@ -7,8 +6,11 @@ from eyck.modalities.transcriptome import symbol
 
 
 def compare_two_groups(adata, grouping1, grouping2=None, **kwargs):
-    if grouping2 is None:
-        grouping2 = ~grouping1
+    """Rank genes between two groups of cells (boolean masks over adata's cells; grouping2 defaults
+    to the other cells, and a cell in both counts in grouping1). adata is not modified. pct.1 and
+    pct.2 are the fractions of all cells of each group in which the gene is detected."""
+    grouping1 = np.asarray(grouping1, dtype=bool)
+    grouping2 = ~grouping1 if grouping2 is None else np.asarray(grouping2, dtype=bool)
 
     if grouping1.mean() == 1:
         raise ValueError("Grouping 1 is all true")
@@ -16,14 +18,11 @@ def compare_two_groups(adata, grouping1, grouping2=None, **kwargs):
         raise ValueError("Grouping 1 is all false")
     if grouping2.mean() == 0:
         raise ValueError("Grouping 2 is all false")
-    
-    adata.obs["oi"] = pd.Categorical(
-        pp.case_when(
-            oi=grouping1,
-            ref=grouping2,
-        )
-    )
-    adata_test = adata[adata.obs["oi"].isin(["oi", "ref"])].copy()
+
+    tested = grouping1 | grouping2
+    adata_test = adata[tested].copy()
+    in1 = grouping1[tested]
+    adata_test.obs["oi"] = pd.Categorical(np.where(in1, "oi", "ref"))
     sc.tl.rank_genes_groups(
         adata_test, "oi", groups=["oi"], reference="ref", key_added="27vs6", **kwargs
     )
@@ -32,9 +31,10 @@ def compare_two_groups(adata, grouping1, grouping2=None, **kwargs):
     )
     diffexp = diffexp.loc[adata_test.var.index]
 
+    X1 = adata_test.X[in1]
+    X2 = adata_test.X[~in1]
     lfc = pd.Series(
-        -np.array(adata_test.X[adata_test.obs["oi"].values == "ref"].mean(0)).flatten()
-        + np.array(adata_test.X[adata_test.obs["oi"].values == "oi"].mean(0)).flatten(),
+        np.asarray(X1.mean(0)).ravel() - np.asarray(X2.mean(0)).ravel(),
         index=adata_test.var.index,
     )
     if "symbol" in adata.var.columns:
@@ -44,24 +44,8 @@ def compare_two_groups(adata, grouping1, grouping2=None, **kwargs):
         lfc=lfc,
     )
 
-    ##Get pct
-    cellsGroup1 = adata_test.obs.loc[adata_test.obs["oi"] == "oi"].index
-    cellsGroup2 = adata_test.obs.loc[adata_test.obs["oi"] == "ref"].index
-    # genesOI = diffexp.index
-
-    X1 = adata_test[cellsGroup1].X[:10000]
-    if not isinstance(X1, np.ndarray):
-        X1 = X1.todense()
-    X2 = adata_test[cellsGroup2].X[:10000]
-    if not isinstance(X2, np.ndarray):
-        X2 = X2.todense()
-
-    diffexp["pct.1"] = np.array(
-        np.mean(X1 > 0, axis=0)
-    )[0]
-    diffexp["pct.2"] = np.array(
-        np.mean(X2 > 0, axis=0)
-    )[0]
+    diffexp["pct.1"] = np.asarray((X1 > 0).mean(0)).ravel()
+    diffexp["pct.2"] = np.asarray((X2 > 0).mean(0)).ravel()
     diffexp["scoreLM"] = np.where(
         diffexp["lfc"] >= 0,
         ((diffexp["pct.1"] + 0.01) / (diffexp["pct.2"] + 0.01)) * diffexp["lfc"],

@@ -141,7 +141,7 @@ def score_marker_sets(adata, markers, *, gene_id_resolver=None, groupby=None, su
     if groupby is None:
         return None
 
-    group_scores = adata.obs.groupby(groupby)[score_columns].mean()
+    group_scores = adata.obs.groupby(groupby, observed=False)[score_columns].mean()
     for marker_name in markers:
         adata.obs[f"{marker_name}_avg"] = (
             adata.obs[groupby].map(group_scores[f"{marker_name}{suffix}"]).astype(float)

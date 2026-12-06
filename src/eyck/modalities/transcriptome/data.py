@@ -24,23 +24,34 @@ def is_scipysparse(value):
 
 
 def symbol(var, gene_id, column="symbol"):
+    """Symbols of gene ids. Without a `column`, the var index holds the symbols, as scanpy reads them."""
     assert all(pd.Series(gene_id).isin(var.index)), set(
         pd.Series(gene_id)[~pd.Series(gene_id).isin(var.index)]
     )
+    if column not in var.columns:
+        return pd.Series(var.index, index=var.index, name=column).loc[gene_id]
     return var.loc[gene_id][column]
 
 
-def gene_id(var, symbol, column="symbol", optional=False, found=False):
-    if found:
-        gene_id = var.reset_index().groupby(column).first().reindex(symbol)["gene"]
-        return gene_id
-    if optional:
-        symbol = pd.Series(symbol)[pd.Series(symbol).isin(var[column])]
+def _gene_ids_by_symbol(var, column):
+    symbols = var[column].to_numpy() if column in var.columns else var.index.to_numpy()
+    lookup = pd.Series(var.index.to_numpy(), index=pd.Index(symbols, name=column), name="gene")
+    return lookup.groupby(level=0, sort=False).first()
 
-    assert all(pd.Series(symbol).isin(var[column])), set(
-        pd.Series(symbol)[~pd.Series(symbol).isin(var[column])]
+
+def gene_id(var, symbol, column="symbol", optional=False, found=False):
+    """Gene ids (the var index, whatever it is named) of symbols. Without a `column`, the var index
+    holds the symbols, as scanpy reads them."""
+    lookup = _gene_ids_by_symbol(var, column)
+    if found:
+        return lookup.reindex(symbol)
+    if optional:
+        symbol = pd.Series(symbol)[pd.Series(symbol).isin(lookup.index)]
+
+    assert all(pd.Series(symbol).isin(lookup.index)), set(
+        pd.Series(symbol)[~pd.Series(symbol).isin(lookup.index)]
     )
-    return var.reset_index("gene").groupby(column, observed = False).first().loc[symbol]["gene"]
+    return lookup.loc[symbol]
 
 
 def get_diffexp(adata, key = "rank_genes_groups", groups = None):
@@ -49,7 +60,7 @@ def get_diffexp(adata, key = "rank_genes_groups", groups = None):
     diffexp = pd.concat(
         [
             sc.get.rank_genes_groups_df(adata, group=group, key = key)
-            .assign(symbol=lambda x: adata.var.loc[x.names]["symbol"].values)
+            .assign(symbol=lambda x: np.asarray(symbol(adata.var, x.names)))
             .assign(group=group)
             .rename(columns={"names": "gene"})
             for group in groups
