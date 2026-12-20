@@ -1,3 +1,4 @@
+from ._callouts import label_embedding
 from .data import Transcriptome, symbol, gene_id
 from .plot import plot_umap, plot_umap_categories, plot_embedding, plot_umap_categorized
 from .tools import correlate_single_gene, refcor, score_marker_sets
@@ -9,6 +10,7 @@ __all__ = [
     "gene_id",
     "plot",
     "plot_umap",
+    "label_embedding",
     "correlate_single_gene",
     "refcor",
     "score_marker_sets",
