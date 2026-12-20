@@ -8,6 +8,7 @@ import polyptich
 import scanpy as sc
 
 from .data import Transcriptome, gene_id
+from ._callouts import label_embedding
 
 try:
     import datashader as ds
@@ -344,6 +345,9 @@ def plot_embedding(
     inactive_size_scale=0.5,
     facecolor=None,
     nan_color="#F2F2F2",
+    label_positions=None,
+    label_colors=None,
+    label_fontsize=9,
 ):
     """
     Plot cell-based features on the UMAP of the transcriptome.
@@ -386,9 +390,18 @@ def plot_embedding(
         If None, (0, "q.95") is used. Genes missing from a dictionary are scaled from 0 to their 99.9%
         quantile, other features to their 98% quantile.
     legend
-        Where to put the legend in case of categorical features. Can be "on data", "under panel",
+        Where to put the legend in case of categorical features. Can be "on data", "callouts", "under panel",
         "above panel", or False to only color the cells. Can be a single value, list (same order as
         color) or dictionary (key is feature name); features missing from a dictionary use "on data".
+        "callouts" points to representative cells in dense regions of each active category.
+        Use larger panels for many categories.
+    label_positions
+        Optional mapping from category to fixed text center (x, y) in embedding coordinates
+        for "callouts". Other labels are positioned automatically.
+    label_colors
+        Optional mapping from category to callout color. Defaults to the point palette.
+    label_fontsize
+        Size of the callout text in points.
     sort
         Whether to sort the cells by the feature value, putting the highest value on top.
     title
@@ -647,7 +660,16 @@ def plot_embedding(
             )
 
         feature_legend = legend.get(feature, "on data")
-        if version == "category" and feature_legend == "on data":
+        if version == "category" and feature_legend == "callouts":
+            label_embedding(
+                current_ax,
+                plotdata_active[["x", "y"]].to_numpy(),
+                plotdata_active["z"],
+                colors=palette if label_colors is None else label_colors,
+                positions=label_positions,
+                fontsize=label_fontsize,
+            )
+        elif version == "category" and feature_legend == "on data":
             texts = []
             plotdata_grouped = plotdata_active.groupby("z", observed=True)[
                 ["x", "y"]

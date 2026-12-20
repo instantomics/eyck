@@ -104,3 +104,34 @@ Materialize a TOML plan and validate an export with:
 eyck annotated-matrix materialize export-plan.toml exports --timeout-seconds 300
 eyck annotated-matrix validate exports/example
 ```
+
+## Direct labels on categorical embeddings
+
+Use `legend="callouts"` for a line from each category name to an observed cell in a dense
+part of that population. This works with `plot_umap` and `plot_embedding`. Only active
+cells with a category and finite coordinates contribute. The default `"on data"` mode
+still uses category medians.
+
+```python
+import eyck
+import matplotlib.pyplot as plt
+
+fig, ax = plt.subplots(figsize=(7, 6))
+eyck.m.t.plot_umap(adata, color="cell_type", ax=ax, legend="callouts",
+                   label_fontsize=9, rasterized=True, title=False)
+fig.savefig("cell_types.svg", bbox_inches="tight")
+```
+
+For an existing scatter plot, pass the coordinates and categories in the same order.
+
+```python
+notes = eyck.m.t.label_embedding(ax, xy, categories, colors=label_colors,
+                                 positions={"B cell": (2.5, -4.0)})
+```
+
+The optional color mapping controls text and lines. Fixed positions specify **text centers**
+in data coordinates. Use `label_colors` and `label_positions` for the same options in
+`plot_umap`. Unpinned labels adapt to the rendered panel size. The layout favors short lines,
+clear space and separation between labels. Check crowded panels at export size and enlarge
+the panel or pin individual labels as needed. A single representative cell can only mark
+one region of a population spread across several islands.
