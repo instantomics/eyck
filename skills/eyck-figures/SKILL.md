@@ -42,6 +42,19 @@ labels visible. Avoid fitting new embeddings just to change a figure.
 
 ## Keep the visual encoding consistent
 
+Use the Eyck marker ramp for nonnegative marker dots, including in composite
+panels. Keep the low end light grey, then teal and the high end dark purple.
+Use `plot_marker_dots(..., vmax=upper)` with its default palette. For existing
+composites use `t.marker_cmap()` and `PowerNorm(0.55, vmin=0, vmax=upper)`.
+Use an area legend at 10%, 50% and 100%. Check the exported dots against the
+colorbar and flag saturated values. Preserve the measured quantity.
+
+For joint liver figures, use 4.25 for mean per-nucleus ln(1 + RNA per 10,000
+UMIs), 1.15 for mean ln(1 + local ATAC midpoints per 10,000 nuclear fragments),
+and 1 for existing fractions of each marker's maximum mean. For other units
+choose one explicit upper limit across comparable panels and label the units.
+Keep relative and absolute values distinct. Avoid independent autoscaling.
+
 Use the project's palette keyed by label. Use fill colors for points, darker ink for
 text and leader lines, and a distinct neutral for unresolved calls. Preserve the
 category order using an ordered categorical after checking that every value occurs

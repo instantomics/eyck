@@ -2,7 +2,7 @@ from io import BytesIO
 
 import anndata as ad
 import matplotlib.pyplot as plt
-from matplotlib.colors import Normalize
+from matplotlib.colors import Normalize, to_hex
 import numpy as np
 import pandas as pd
 import pytest
@@ -58,6 +58,37 @@ def test_marker_layer_detection_and_area(cells):
     assert ax.collections[0].norm is norm
     assert ax.get_yticklabels()[1].get_color() == "red"
     check_export(ax)
+
+
+def test_marker_colors_match_across_panels(cells):
+    a, first = m.t.plot_marker_dots(cells, "m1", layer="counts", vmax=4.25)
+    b, second = m.t.plot_marker_dots(cells, ["m2", "m1"], layer="counts", vmax=4.25)
+    dots = a.collections[0]
+    assert dots.norm.gamma == 0.55
+    assert dots.get_clim() == (0, 4.25)
+    assert dots.colorbar.extend == "max"
+    assert first["mean"].max() == 5
+    pd.testing.assert_frame_equal(first, second.iloc[3:].reset_index(drop=True))
+    assert to_hex(dots.cmap(0.0)) == "#e2e8eb"
+    assert to_hex(dots.cmap(1.0)) == "#341353"
+    for level in (0, 0.1, 1, 4.25):
+        np.testing.assert_allclose(dots.to_rgba(level), b.collections[0].to_rgba(level))
+    check_export(a)
+    with pytest.raises(ValueError, match="either"):
+        m.t.plot_marker_dots(cells, "m1", norm=Normalize(0, 1), vmax=1)
+    for bad in [0, -1, np.inf, np.nan]:
+        with pytest.raises(ValueError, match="finite and positive"):
+            m.t.plot_marker_dots(cells, "m1", vmax=bad)
+
+
+def test_marker_cmap_can_be_reused_or_overridden(cells):
+    ax, _ = m.t.plot_marker_dots(cells, "m1", layer="counts")
+    dots = ax.collections[0]
+    assert dots.get_clim() == (0, 5)
+    assert dots.colorbar.extend == "neither"
+    assert dots.cmap == m.t.marker_cmap()
+    custom, _ = m.t.plot_marker_dots(cells, "m1", cmap="Blues", norm=Normalize(0, 2))
+    assert custom.collections[0].cmap.name == "Blues"
 
 
 def test_all_zero_and_invalid_features(cells):

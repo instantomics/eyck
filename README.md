@@ -144,12 +144,11 @@ preserve observed categorical order. Explicit unresolved labels remain in the an
 
 ```python
 import eyck
-from matplotlib.colors import Normalize
 
 # Use a nonnegative layer and feature IDs or unique var["symbol"] entries.
 ax, markers = eyck.m.t.plot_marker_dots(
     adata, ["CD3D", "MS4A1", "LYZ"], layer="counts",
-    signal_label="Mean counts per cell", norm=Normalize(0, 5),
+    signal_label="Mean counts per cell", vmax=5,
 )
 ax.figure.savefig("markers.svg", bbox_inches="tight")
 
@@ -166,7 +165,12 @@ ax.figure.savefig("composition.svg", bbox_inches="tight")
 
 - **Marker dots** use area for the fraction above `threshold` (default zero) and color
   for the arithmetic mean across all cells in the group. No expression normalization
-  is applied. Omit `norm` to span zero to the largest mean in the figure.
+  is applied. The default ramp runs from light grey through teal to dark purple
+  with a power scale (gamma 0.55). Set the same `vmax` for like measurements
+  across panels. The colorbar marks overflow and the table retains actual values.
+  Without limits the largest group mean sets the maximum. Use
+  `eyck.m.t.marker_cmap()` in composite panels. For a different scale pass
+  `norm` instead of `vmax`.
 - **Label changes** return an integer matrix. Rows are source groups and columns are
   revised groups. Shading and percentages use each row's total. Empty tiles mean zero.
 - **Composition** returns counts, denominators and percentages per cell type, donor

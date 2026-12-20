@@ -1,7 +1,7 @@
 """Small, auditable summaries of cell identities in a selected set of observations."""
 
 import matplotlib.pyplot as plt
-from matplotlib.colors import Normalize
+from matplotlib.colors import LinearSegmentedColormap, PowerNorm
 from matplotlib.lines import Line2D
 import numpy as np
 import pandas as pd
@@ -45,6 +45,13 @@ def _labels(ticks, values, colors):
             tick.label1.set_color(colors.get(value, "#263748"))
 
 
+def marker_cmap():
+    """Return a fresh low-to-high colormap for nonnegative marker signal."""
+    return LinearSegmentedColormap.from_list(
+        "eyck_marker", ["#e2e8eb", "#9fd4c9", "#269a99", "#14577a", "#341353"], N=256
+    )
+
+
 def plot_marker_dots(
     data,
     markers,
@@ -54,8 +61,9 @@ def plot_marker_dots(
     threshold=0,
     signal_label=None,
     label_colors=None,
-    cmap="Blues",
+    cmap=None,
     norm=None,
+    vmax=None,
     ax=None,
 ):
     """Plot detection by area and arithmetic mean across all cells by color.
@@ -64,9 +72,16 @@ def plot_marker_dots(
     values. Use nonnegative measurements, e.g. counts or log1p-normalized signal.
     The selected layer supplies both statistics. A value strictly above threshold
     counts as detected. The mean includes zeros. No normalization is applied.
-    Pass a Matplotlib Normalize instance to fix the color scale across panels.
+    By default, color uses marker_cmap() and a power scale (gamma 0.55) from
+    zero to the largest mean. Set the same vmax for comparable panels.
+    A custom Matplotlib norm replaces this scale and sets its own limits.
     Return the axes and a long table with cell counts, fractions and means.
     """
+    if vmax is not None:
+        if norm is not None:
+            raise ValueError("Choose either norm or vmax")
+        if not np.isfinite(vmax) or vmax <= 0:
+            raise ValueError("vmax must be finite and positive")
     view = _as_transcriptome_view(data)
     obs = _obs(view, groupby)
     if not view.adata.obs_names.equals(obs.index) or not view.adata.var_names.equals(
@@ -108,8 +123,10 @@ def plot_marker_dots(
         )
     table = pd.concat(rows, ignore_index=True)
     ax = _axes(ax, 3.8 + 0.4 * len(markers), 1.4 + 0.34 * len(groups))
+    if cmap is None:
+        cmap = marker_cmap()
     if norm is None:
-        norm = Normalize(0, table["mean"].max() or 1)
+        norm = PowerNorm(0.55, vmin=0, vmax=vmax or table["mean"].max() or 1)
     area = 175
     dots = ax.scatter(
         np.repeat(np.arange(len(markers)), len(groups)),
@@ -143,7 +160,13 @@ def plot_marker_dots(
         labelspacing=1,
     )
     bar = ax.figure.colorbar(
-        dots, ax=ax, location="bottom", fraction=0.07, aspect=32, pad=0.04
+        dots,
+        ax=ax,
+        location="bottom",
+        fraction=0.07,
+        aspect=32,
+        pad=0.04,
+        extend="max" if table["mean"].max() > dots.norm.vmax else "neither",
     )
     bar.set_label(
         signal_label or f"Mean signal ({layer if layer is not None else 'X'})",
