@@ -135,3 +135,45 @@ in data coordinates. Use `label_colors` and `label_positions` for the same optio
 clear space and separation between labels. Check crowded panels at export size and enlarge
 the panel or pin individual labels as needed. A single representative cell can only mark
 one region of a population spread across several islands.
+
+## Cell annotation figures
+
+Three helpers pair each figure with its numerical summary. Start with one row per
+observation in the intended denominator. The functions use the rows supplied and
+preserve observed categorical order. Explicit unresolved labels remain in the analysis.
+
+```python
+import eyck
+from matplotlib.colors import Normalize
+
+# Use a nonnegative layer and feature IDs or unique var["symbol"] entries.
+ax, markers = eyck.m.t.plot_marker_dots(
+    adata, ["CD3D", "MS4A1", "LYZ"], layer="counts",
+    signal_label="Mean counts per cell", norm=Normalize(0, 5),
+)
+ax.figure.savefig("markers.svg", bbox_inches="tight")
+
+# Counts and percentages within each original label.
+ax, counts = eyck.m.t.plot_label_changes(adata.obs, source="source_label", target="cell_type")
+ax.figure.savefig("label_changes.svg", bbox_inches="tight")
+
+# Only the rows displayed change when selecting cell types with show.
+ax, donors = eyck.m.t.plot_composition(
+    adata.obs, donor="donor", condition="condition", show=["B cell", "T cell"],
+)
+ax.figure.savefig("composition.svg", bbox_inches="tight")
+```
+
+- **Marker dots** use area for the fraction above `threshold` (default zero) and color
+  for the arithmetic mean across all cells in the group. No expression normalization
+  is applied. Omit `norm` to span zero to the largest mean in the figure.
+- **Label changes** return an integer matrix. Rows are source groups and columns are
+  revised groups. Shading and percentages use each row's total. Empty tiles mean zero.
+- **Composition** returns counts, denominators and percentages per cell type, donor
+  and condition. Each point is one donor within that condition. The vertical line
+  marks the median. Donors with zero cells of a displayed type contribute a zero
+  if they have other selected cells. Restrict the input to change the denominator
+  and set `xlabel` accordingly.
+
+All three accept `ax` and an optional `label_colors` mapping from identity to color.
+For a reusable workflow see the [Eyck figures skill](skills/eyck-figures/SKILL.md).
